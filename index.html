@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172033"><link rel="manifest" href="manifest.json"><title>Vendat Enterprises</title>
+<style>
+body{margin:0;font-family:Arial;background:#f3f4f6;color:#222}header{background:#172033;color:#fff;padding:16px;text-align:center}nav{display:flex;gap:5px;padding:8px;background:#fff;position:sticky;top:0;overflow:auto}nav button{padding:10px;border:0;border-radius:8px;white-space:nowrap}.on{background:#2563eb;color:#fff}.wrap{max-width:1000px;margin:auto;padding:12px}.page{display:none}.page.on{display:block}.card{background:#fff;border-radius:12px;padding:15px;margin:10px 0;box-shadow:0 2px 8px #0001}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}input,select,button{width:100%;padding:10px;box-sizing:border-box;border-radius:7px;border:1px solid #ccd2d9;font-size:15px}button{background:#2563eb;color:white;border:0}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}.total{text-align:right;font-size:21px;font-weight:bold}.danger{background:#dc2626}.muted{color:#6b7280}@media(max-width:600px){.grid,.grid3{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Vendat Enterprises</h1><div>Non-GST Billing PWA</div></header>
+<nav><button class=on onclick="pg('bill',this)">🧾 बिल</button><button onclick="pg('products',this)">📦 वस्तू</button><button onclick="pg('customers',this)">👤 ग्राहक</button><button onclick="pg('history',this)">🔎 बिले</button><button onclick="pg('report',this)">📊 रिपोर्ट</button></nav>
+<div class=wrap>
+<section id=bill class="page on"><div class=card><h3>ग्राहक</h3><div class=grid><input id=cn placeholder="ग्राहकाचे नाव"><input id=cp placeholder="मोबाईल"></div></div>
+<div class=card><h3>वस्तू</h3><div class=grid3><select id=ps></select><input id=q type=number value=1 min=1><button onclick=add()>जोडा</button></div><table><tbody id=cart></tbody></table><p class=total>एकूण ₹<span id=tot>0.00</span></p><select id=pay><option>Cash</option><option>UPI</option><option>Credit / उधारी</option></select><br><br><button onclick=saveBill()>💾 बिल सेव्ह</button></div>
+<div id=receipt class=card style="display:none"></div></section>
+<section id=products class=page><div class=card><h3>नवीन वस्तू</h3><div class=grid><input id=pn placeholder="वस्तूचे नाव"><input id=pr type=number placeholder="दर"><input id=stk type=number placeholder="स्टॉक"></div><br><button onclick=addP()>Add करा</button></div><div class=card><table><tbody id=plist></tbody></table></div></section>
+<section id=customers class=page><div class=card><h3>नवीन ग्राहक</h3><div class=grid><input id=customerName placeholder="नाव"><input id=customerPhone placeholder="मोबाईल"></div><br><button onclick=addC()>Add करा</button></div><div class=card><div id=clist></div></div></section>
+<section id=history class=page><div class=card><input id=search placeholder="बिल/ग्राहक शोधा" oninput=history()><table><tbody id=hist></tbody></table></div></section>
+<section id=report class=page><div class=card><h3>विक्री रिपोर्ट</h3><div id=rep></div><button onclick=window.print()>🖨️ Print / PDF</button></div></section>
+</div>
+<script>
+let db=JSON.parse(localStorage.getItem('vendat_pwa')||'null')||{products:[{n:'पाणी बॉटल',r:20,s:0},{n:'कोल्ड ड्रिंक',r:40,s:0},{n:'अगरबत्ती',r:30,s:0},{n:'कापूर',r:20,s:0}],customers:[],bills:[]},cart=[];
+const $=x=>document.getElementById(x);function save(){localStorage.setItem('vendat_pwa',JSON.stringify(db))}
+function pg(x,b){document.querySelectorAll('.page').forEach(y=>y.classList.remove('on'));$(x).classList.add('on');document.querySelectorAll('nav button').forEach(y=>y.classList.remove('on'));b.classList.add('on');if(x==='products')renderP();if(x==='customers')renderC();if(x==='history')history();if(x==='report')report()}
+function sel(){ps.innerHTML=db.products.map((p,i)=>`<option value=${i}>${p.n} — ₹${p.r} (Stock ${p.s})</option>`).join('')}
+function add(){let i=+ps.value,p=db.products[i],x=+q.value||1;cart.push({i,q:x});renderCart()}
+function renderCart(){cart.innerHTML=cart.map((x,k)=>{let p=db.products[x.i];return `<tr><td>${p.n}</td><td>${x.q}</td><td>₹${p.r*x.q}</td><td><button class=danger onclick="cart.splice(${k},1);renderCart()">X</button></td></tr>`}).join('');tot.textContent=cart.reduce((a,x)=>a+db.products[x.i].r*x.q,0).toFixed(2)}
+function saveBill(){if(!cart.length)return alert('वस्तू जोडा');let b={no:db.bills.length+1,date:new Date().toLocaleString('en-IN'),name:cn.value||'Walk-in',phone:cp.value,payment:pay.value,total:+tot.textContent,items:cart.map(x=>({n:db.products[x.i].n,r:db.products[x.i].r,q:x.q}))};db.bills.push(b);cart.forEach(x=>db.products[x.i].s=Math.max(0,db.products[x.i].s-x.q));save();receipt.style.display='block';receipt.innerHTML=`<h2>Vendat Enterprises</h2><p>Bill No. ${b.no} | ${b.date}</p><p>ग्राहक: ${b.name}</p><hr>${b.items.map(x=>`<p>${x.n} × ${x.q} = ₹${x.r*x.q}</p>`).join('')}<h3 class=total>एकूण ₹${b.total.toFixed(2)}</h3><p>Payment: ${b.payment}</p><button onclick=window.print()>Print / PDF</button>`;cart=[];renderCart();sel();alert('बिल सेव्ह झाले')}
+function addP(){if(!pn.value||+pr.value<=0)return alert('नाव आणि दर भरा');db.products.push({n:pn.value,r:+pr.value,s:+stk.value||0});save();pn.value='';pr.value='';stk.value='';renderP();sel()}
+function renderP(){plist.innerHTML=db.products.map((p,i)=>`<tr><td>${p.n}</td><td>₹${p.r}</td><td>${p.s}</td><td><button class=danger onclick="db.products.splice(${i},1);save();renderP();sel()">Delete</button></td></tr>`).join('')}
+function addC(){if(!customerName.value)return alert('नाव भरा');db.customers.push({n:customerName.value,p:customerPhone.value});save();customerName.value='';customerPhone.value='';renderC()}
+function renderC(){clist.innerHTML=db.customers.map(c=>`<p>${c.n} — ${c.p||''}</p>`).join('')}
+function history(){let z=(search.value||'').toLowerCase();hist.innerHTML=db.bills.slice().reverse().filter(b=>String(b.no).includes(z)||b.name.toLowerCase().includes(z)).map(b=>`<tr><td>बिल ${b.no}</td><td>${b.name}</td><td>₹${b.total}</td><td>${b.payment}</td></tr>`).join('')}
+function report(){let s=db.bills.reduce((a,b)=>a+b.total,0),d=db.bills.filter(b=>b.payment==='Credit / उधारी').reduce((a,b)=>a+b.total,0);rep.innerHTML=`एकूण बिले: <b>${db.bills.length}</b><br>एकूण विक्री: <b>₹${s.toFixed(2)}</b><br>उधारी: <b>₹${d.toFixed(2)}</b>`}
+sel();renderCart();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
